@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hội Người Hoang Đảo - AI Tư Vấn Tổ Hợp</title>
+    <!-- Thư viện biểu đồ và CSS -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 1000px; margin: auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        h1 { color: #2c3e50; text-align: center; font-weight: 800; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 20px; }
+        .input-section, .result-section { background: #fff; padding: 20px; border-radius: 10px; border: 1px solid #eee; }
+        label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 14px; }
+        input[type="number"], select { width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        button { width: 100%; padding: 15px; background: #27ae60; color: white; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        button:hover { background: #219150; }
+        #result { margin-top: 20px; padding: 20px; border-radius: 10px; display: none; text-align: center; }
+        .khtn { background: #e8f5e9; border: 1px solid #2ecc71; }
+        .khxh { background: #fff3e0; border: 1px solid #e67e22; }
+        .chatbot-box { margin-top: 30px; padding: 20px; background: #2c3e50; color: white; border-radius: 10px; }
+        #chat-output { height: 100px; overflow-y: auto; background: rgba(255,255,255,0.1); padding: 10px; border-radius: 5px; margin-bottom: 10px; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🎓 AI STUDY ADVISOR</h1>
+    <p style="text-align: center;">Dự án của: <b>Trần Mặc Khải & Lưu Hoàng Bảo (10A1)</b></p>
+
+    <div class="grid">
+        <!-- PHẦN NHẬP LIỆU -->
+        <div class="input-section">
+            <h3>📊 Nhập điểm & Sở thích</h3>
+            <label>Điểm Toán</label>
+            <input type="number" id="toan" value="8.5" step="0.1" max="10">
+            <label>Điểm Ngữ Văn</label>
+            <input type="number" id="van" value="6.0" step="0.1" max="10">
+            <label>Điểm Tiếng Anh</label>
+            <input type="number" id="anh" value="7.5" step="0.1" max="10">
+            <label>Sở thích chính</label>
+            <select id="sothich">
+                <option value="1">Kỹ thuật & Công nghệ</option>
+                <option value="2">Nghệ thuật & Ngôn ngữ</option>
+                <option value="3">Kinh tế & Xã hội</option>
+            </select>
+            <button onclick="predict()">PHÂN TÍCH NGAY</button>
+        </div>
+
+        <!-- PHẦN HIỂN THỊ KẾT QUẢ -->
+        <div class="result-section">
+            <h3>📈 Biểu đồ Năng lực</h3>
+            <canvas id="radarChart"></canvas>
+            <div id="result">
+                <h2 id="to-hop-name"></h2>
+                <p id="explain-text"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- CHATBOT -->
+    <div class="chatbot-box">
+        <h3>💬 Trợ lý ảo (NLP)</h3>
+        <div id="chat-output">Chào bạn! Mình là trợ lý AI của nhóm Hội Người Hoang Đảo. Nhập điểm xong hãy hỏi mình nhé!</div>
+        <input type="text" id="user-msg" placeholder="Hỏi AI: Học khối này ra làm nghề gì?..." style="width: 80%; padding: 10px; border-radius: 5px; border: none;">
+        <button onclick="askChatbot()" style="width: 18%; padding: 10px; display: inline-block;">Gửi</button>
+    </div>
+
+    <p style="font-size: 12px; color: gray; margin-top: 20px;">🛡️ Cam kết bảo mật: Dữ liệu của bạn không được lưu trữ trên server (Mục tiêu 2.g).</p>
+</div>
+
+<script>
+// 1. DỮ LIỆU HUẤN LUYỆN (Mục tiêu 2.a)
+const trainingData = [
+    {x: [9, 6, 7, 1], y: "KHOA HỌC TỰ NHIÊN"},
+    {x: [8, 5, 6, 1], y: "KHOA HỌC TỰ NHIÊN"},
+    {x: [6, 9, 8, 2], y: "KHOA HỌC XÃ HỘI"},
+    {x: [5, 8, 7, 2], y: "KHOA HỌC XÃ HỘI"},
+    {x: [7, 7, 9, 3], y: "NGOẠI NGỮ & KINH TẾ"},
+    {x: [8, 6, 9, 3], y: "NGOẠI NGỮ & KINH TẾ"}
+];
+
+let myChart;
+
+function predict() {
+    // Lấy dữ liệu từ giao diện
+    const t = parseFloat(document.getElementById('toan').value);
+    const v = parseFloat(document.getElementById('van').value);
+    const a = parseFloat(document.getElementById('anh').value);
+    const s = parseInt(document.getElementById('sothich').value);
+    const userInput = [t, v, a, s];
+
+    // 2. THUẬT TOÁN KNN TỰ VIẾT (Mục tiêu 3.b, 3.c)
+    // Tính khoảng cách Euclidean
+    const distances = trainingData.map(item => {
+        let dist = 0;
+        for(let i=0; i < userInput.length; i++) {
+            dist += Math.pow(userInput[i] - item.x[i], 2);
+        }
+        return { label: item.y, dist: Math.sqrt(dist) };
+    });
+
+    // Sắp xếp và lấy K=3 láng giềng gần nhất
+    distances.sort((a, b) => a.dist - b.dist);
+    const top3 = distances.slice(0, 3);
+    
+    // Đếm kết quả (Voting)
+    const vote = {};
+    top3.forEach(d => vote[d.label] = (vote[d.label] || 0) + 1);
+    const result = Object.keys(vote).reduce((a, b) => vote[a] > vote[b] ? a : b);
+
+    // 3. HIỂN THỊ KẾT QUẢ
+    const resDiv = document.getElementById('result');
+    resDiv.style.display = 'block';
+    resDiv.className = result === "KHOA HỌC TỰ NHIÊN" ? "khtn" : "khxh";
+    document.getElementById('to-hop-name').innerText = result;
+    document.getElementById('explain-text').innerText = "AI dự đoán dựa trên sự tương đồng năng lực của bạn với các học sinh khóa trước.";
+
+    updateChart(t, v, a);
+}
+
+function updateChart(t, v, a) {
+    const ctx = document.getElementById('radarChart').getContext('2d');
+    if (myChart) myChart.destroy();
+    myChart = new Chart(ctx, {
+        type: 'radar',
+        data: {
+            labels: ['Toán', 'Văn', 'Anh'],
+            datasets: [{
+                label: 'Điểm của bạn',
+                data: [t, v, a],
+                backgroundColor: 'rgba(39, 174, 96, 0.2)',
+                borderColor: '#27ae60',
+                pointBackgroundColor: '#27ae60'
+            }]
+        },
+        options: { scales: { r: { suggestMin: 0, suggestMax: 10 } } }
+    });
+}
+
+function askChatbot() {
+    const msg = document.getElementById('user-msg').value.toLowerCase();
+    const output = document.getElementById('chat-output');
+    let reply = "🤖 AI: Câu hỏi này rất thú vị, bạn nên tham khảo lộ trình đại học của khối bạn vừa chọn nhé!";
+
+    if(msg.includes("nghề") || msg.includes("làm gì")) {
+        reply = "🤖 AI: Nếu chọn Tự nhiên bạn có thể làm Kỹ sư, Bác sĩ. Nếu chọn Xã hội bạn có thể làm Luật sư, Marketing!";
+    } else if(msg.includes("khó")) {
+        reply = "🤖 AI: Môn nào cũng có cái khó riêng, quan trọng là bạn có đam mê và phương pháp học đúng!";
+    }
+
+    output.innerHTML += `<br><b>Bạn:</b> ${msg}<br>${reply}`;
+    document.getElementById('user-msg').value = "";
+}
+
+// Chạy lần đầu
+predict();
+</script>
+
+</body>
+</html>
